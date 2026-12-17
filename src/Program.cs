@@ -165,7 +165,8 @@ namespace WindowsRepair
 
         public MainForm()
         {
-            Text = "WinRepair";
+            Version appVersion = Assembly.GetExecutingAssembly().GetName().Version;
+            Text = "WinRepair v" + appVersion;
             Size = new Size(760, 620);
             MinimumSize = new Size(560, 420);
             StartPosition = FormStartPosition.CenterScreen;
@@ -1633,47 +1634,49 @@ namespace WindowsRepair
 
         private void CheckForUpdates()
         {
-            string manifestUrl = AppPaths.ReadConfigValue("UpdateManifestUrl");
-            if (string.IsNullOrWhiteSpace(manifestUrl))
-            {
-                _lblStatus.Text = "No update source configured (see " + AppPaths.ConfigPath + "). This build is current.";
-                return;
-            }
-
             _btnUpdate.Enabled = false;
             _lblStatus.Text = "Checking for updates...";
             ThreadPool.QueueUserWorkItem(state =>
             {
                 try
                 {
+                    string owner = "OrphicWolF";
+                    string repo = "WinRepair";
+                    string apiUrl = string.Format("https://api.github.com/repos/{0}/{1}/releases/latest", owner, repo);
+                    
                     string text;
-                    var request = (HttpWebRequest)WebRequest.Create(manifestUrl);
+                    var request = (HttpWebRequest)WebRequest.Create(apiUrl);
                     request.Timeout = 15000;
+                    request.UserAgent = "WinRepair-Updater";
                     using (var response = (HttpWebResponse)request.GetResponse())
                     using (var reader = new StreamReader(response.GetResponseStream()))
                         text = reader.ReadToEnd();
-
-                    string[] lines = text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
-                    if (lines.Length < 2) throw new InvalidDataException("Update manifest is incomplete.");
-                    Version latest = Version.Parse(lines[0].Trim());
-                    string downloadUrl = lines[1].Trim();
-                    string notes = lines.Length > 2 ? lines[2].Trim() : "";
+                    
+                    // Simple JSON parsing for tag_name and browser_download_url
+                    // This avoids adding a JSON library dependency
+                    string tagMatch = System.Text.RegularExpressions.Regex.Match(text, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value;
+                    string assetMatch = System.Text.RegularExpressions.Regex.Match(text, "\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value;
+                    
+                    if (string.IsNullOrEmpty(tagMatch) || string.IsNullOrEmpty(assetMatch))
+                        throw new InvalidDataException("GitHub API response did not contain expected release data.");
+                    
+                    // Remove 'v' prefix if present for version comparison
+                    string versionStr = tagMatch.StartsWith("v") ? tagMatch.Substring(1) : tagMatch;
+                    Version latest = Version.Parse(versionStr);
                     Version current = Assembly.GetExecutingAssembly().GetName().Version;
-
+                    
                     BeginInvoke((Action)(() =>
                     {
                         _btnUpdate.Enabled = true;
                         if (latest > current)
                         {
-                            string prompt = "Version " + latest + " is available (you have " + current + ").";
-                            if (!string.IsNullOrEmpty(notes)) prompt += "\r\n\r\n" + notes;
-                            prompt += "\r\n\r\nDownload and install it now?";
+                            string prompt = string.Format("Version {0} is available on GitHub (you have {1}).\r\n\r\nDownload and install it now?", latest, current);
                             if (MessageBox.Show(this, prompt, "WinRepair update", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                                DownloadAndInstallUpdate(downloadUrl, latest);
+                                DownloadAndInstallUpdate(assetMatch, latest);
                         }
                         else
                         {
-                            _lblStatus.Text = "WinRepair is up to date (v" + current + ").";
+                            _lblStatus.Text = string.Format("WinRepair is up to date (v{0}).", current);
                         }
                     }));
                 }
