@@ -3,7 +3,7 @@
 A tiny, transparent Windows maintenance tool — plain C#, no downloads, no telemetry.
 
 WinRepair is a single ~75 KB executable compiled with the .NET Framework C#
-compiler that ships with Windows. It does four jobs from one resizable window:
+compiler that ships with Windows. It does five jobs from one resizable window:
 
 | Feature | What it does |
 |---|---|
@@ -25,13 +25,10 @@ explicitly trigger.
 Requirements: Windows 7 SP1+ with the .NET Framework C# compiler (ships with
 Windows 8+; optional on Windows 7). Nothing to install.
 
-```bat
-build_exe.cmd      &rem builds WinRepair.exe
-build_setup.cmd    &rem builds WinRepair-Setup.exe (UAC installer)
-```
-
-The setup exe compiles the app **on the user's machine** from the `src\`
-folder — ship `WinRepair-Setup.exe` together with `src\`.
+The repo ships **`WinRepair-Setup.exe`** as the sole build artifact. It
+compiles the app **on the user's machine** from the `src\` folder and
+produces both `WinRepair.exe` and the uninstaller. No build scripts are
+needed or included.
 
 ## Where things live
 
